@@ -1,0 +1,29 @@
+name: Build ASTRA CLEAN for Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Crear instalador
+        run: npm run build
+
+      - name: Guardar instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASTRA-CLEAN-Windows-Installer
+          path: dist/*.exe
