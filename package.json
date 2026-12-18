@@ -1,0 +1,21 @@
+{
+  "name": "astra-clean",
+  "version": "1.0.0",
+  "description": "Limpiador de archivos para Windows",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.astraclean.app",
+    "productName": "ASTRA CLEAN",
+    "win": {
+      "target": "nsis"
+    }
+  }
+}
