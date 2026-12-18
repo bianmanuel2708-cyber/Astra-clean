@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASTRA CLEAN</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:radial-gradient(ellipse at top,#251044,#080510 65%);
+ color:white;
+ font-family:Arial,sans-serif;
+ min-height:100vh;
+}
+header{
+ padding:25px;
+ border-bottom:1px solid #60359a;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+.logo{font-size:25px;font-weight:bold;color:#c58aff}
+.logo span{color:white}
+main{max-width:1100px;margin:auto;padding:25px}
+h1{font-size:30px}
+p{color:#b9a9ca}
+button{
+ background:#803cce;
+ color:white;
+ border:0;
+ padding:12px 18px;
+ border-radius:9px;
+ cursor:pointer;
+ font-weight:bold;
+}
+button:hover{background:#a45af5}
+.secondary{background:#30213f}
+.danger{background:#a52e65}
+.panel{
+ background:#160e22;
+ border:1px solid #553477;
+ border-radius:14px;
+ padding:20px;
+ margin:18px 0;
+}
+input{
+ background:#090611;
+ border:1px solid #65418a;
+ color:white;
+ padding:13px;
+ border-radius:8px;
+ width:100%;
+ margin:12px 0;
+}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap}
+.toolbar button{flex:1}
+.file{
+ display:flex;
+ align-items:center;
+ gap:12px;
+ padding:13px;
+ border-bottom:1px solid #352442;
+}
+.file input{width:18px;margin:0}
+.file-info{flex:1;min-width:0}
+.file-name{overflow-wrap:anywhere}
+.file-size{font-size:12px;color:#aa94bd;margin-top:5px}
+#files{max-height:420px;overflow:auto}
+#status{color:#c58aff;margin-top:12px}
+#count{color:#c58aff;font-weight:bold}
+footer{text-align:center;padding:25px;color:#806e91}
+</style>
+</head>
+
+<body>
+<header>
+ <div class="logo">✦ ASTRA <span>CLEAN</span></div>
+ <span>PC EDITION</span>
+</header>
+
+<main>
+ <h1>Limpiador inteligente</h1>
+ <p>Busca, organiza y elimina archivos innecesarios.</p>
+
+ <section class="panel">
+  <h3>01 · Seleccionar ubicación</h3>
+  <p id="folder">Ninguna carpeta seleccionada</p>
+  <div class="toolbar">
+   <button id="choose">Elegir carpeta</button>
+   <button id="scan" class="secondary">Analizar archivos</button>
+  </div>
+  <div id="status">Esperando selección...</div>
+ </section>
+
+ <section class="panel">
+  <h3>02 · Archivos encontrados</h3>
+  <input id="search" placeholder="Buscar archivos por nombre...">
+  <div class="toolbar">
+   <button id="all" class="secondary">Seleccionar todos</button>
+   <button id="none" class="secondary">Deseleccionar</button>
+  </div>
+  <p>Seleccionados: <span id="count">0</span></p>
+  <div id="files"></div>
+ </section>
+
+ <section class="panel">
+  <h3>03 · Zona de eliminación</h3>
+  <p>Presiona Ctrl + Delete para añadir los archivos seleccionados a esta zona.</p>
+  <p>Archivos en espera: <span id="queued">0</span></p>
+  <div id="queue"></div>
+  <div class="toolbar">
+   <button id="remove" class="danger">Enviar a la Papelera</button>
+   <button id="clear" class="secondary">Vaciar selección</button>
+  </div>
+  <p>Los archivos se enviarán a la Papelera de Windows, no se eliminarán permanentemente.</p>
+ </section>
+</main>
+
+<footer>ASTRA CLEAN · Sistema de limpieza espacial</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let files = [];
+let selected = new Set();
+let queue = [];
+let folder = null;
+
+function formatSize(bytes){
+ if(bytes < 1024) return bytes+' B';
+ if(bytes < 1048576) return (bytes/1024).toFixed(1)+' KB';
+ if(bytes < 1073741824) return (bytes/1048576).toFixed(1)+' MB';
+ return (bytes/1073741824).toFixed(2)+' GB';
+}
+
+function updateCount(){
+ $('count').textContent=selected.size;
+ $('queued').textContent=queue.length;
+}
+
+function renderFiles(){
+ const query=$('search').value.toLowerCase();
+ $('files').replaceChildren();
+
+ const filtered=files.filter(f=>f.name.toLowerCase().includes(query));
+
+ filtered.forEach(file=>{
+  const row=document.createElement('div');
+  row.className='file';
+
+  const checkbox=document.createElement('input');
+  checkbox.type='checkbox';
+  checkbox.checked=selected.has(file.path);
+
+  checkbox.addEventListener('change',()=>{
+   if(checkbox.checked) selected.add(file.path);
+   else selected.delete(file.path);
+   updateCount();
+  });
+
+  const info=document.createElement('div');
+  info.className='file-info';
+
+  const name=document.createElement('div');
+  name.className='file-name';
+  name.textContent='📄 '+file.name;
+
+  const size=document.createElement('div');
+  size.className='file-size';
+  size.textContent=formatSize(file.size);
+
+  info.append(name,size);
+  row.append(checkbox,info);
+  $('files').append(row);
+ });
+
+ updateCount();
+}
+
+function renderQueue(){
+ $('queue').replaceChildren();
+
+ queue.forEach(file=>{
+  const item=document.createElement('p');
+  item.textContent='📄 '+file.name+' · '+formatSize(file.size);
+  $('queue').append(item);
+ });
+
+ updateCount();
+}
+
+$('choose').onclick=async()=>{
+ folder=await window.astra.selectFolder();
+ if(folder){
+  $('folder').textContent=folder;
+  $('status').textContent='Carpeta seleccionada correctamente.';
+ }
+};
+
+$('scan').onclick=async()=>{
+ if(!folder){
+  $('status').textContent='Primero selecciona una carpeta.';
+  return;
+ }
+
+ $('status').textContent='Analizando...';
+ files=await window.astra.scanFolder();
+ selected.clear();
+ queue=[];
+ renderFiles();
+ renderQueue();
+ $('status').textContent='Análisis terminado: '+files.length+' archivos encontrados.';
+};
+
+$('search').oninput=renderFiles;
+
+$('all').onclick=()=>{
+ files.forEach(f=>selected.add(f.path));
+ renderFiles();
+};
+
+$('none').onclick=()=>{
+ selected.clear();
+ renderFiles();
+};
+
+function addToQueue(){
+ const chosen=files.filter(f=>selected.has(f.path));
+ chosen.forEach(file=>{
+  if(!queue.some(q=>q.path===file.path)) queue.push(file);
+ });
+ selected.clear();
+ renderFiles();
+ renderQueue();
+}
+
+document.addEventListener('keydown',event=>{
+ if(event.ctrlKey && event.key==='Delete'){
+  event.preventDefault();
+  addToQueue();
+ }
+});
+
+$('clear').onclick=()=>{
+ queue=[];
+ renderQueue();
+};
+
+$('remove').onclick=async()=>{
+ if(queue.length===0){
+  $('status').textContent='La zona de eliminación está vacía.';
+  return;
+ }
+
+ if(!confirm('¿Enviar '+queue.length+' archivos a la Papelera de Windows?')) return;
+
+ const paths=queue.map(f=>f.path);
+ await window.astra.moveToTrash(paths);
+
+ queue=[];
+ files=await window.astra.scanFolder();
+ selected.clear();
+ renderFiles();
+ renderQueue();
+ $('status').textContent='Operación terminada. Comprueba la Papelera de Windows.';
+};
+</script>
+</body>
+</html>
